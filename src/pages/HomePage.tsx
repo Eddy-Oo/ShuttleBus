@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Bus, MapPin, AlertCircle } from 'lucide-react';
 import { useRouteStore, useStopStore } from '../store';
 import { routeStopApi } from '../api';
-import { Bus, MapPin, ChevronDown, ChevronUp, Route as RouteIcon, AlertCircle } from 'lucide-react';
 import LeafletMap, { type MapMarker, type MapPath } from '../components/LeafletMap';
 import RealtimeStatus from '../components/RealtimeStatus';
 import { useVehicleRealtime } from '../realtime/useVehicleRealtime';
-import type { Route, Stop } from '../types';
+import type { Stop, Route } from '../types';
 
 /** Ordered stops for a route (sorted by stopOrder, inactive/missing stops dropped). */
 function orderedStops(routeStops: { stopOrder: number; stop?: Stop }[]): Stop[] {
@@ -14,7 +14,7 @@ function orderedStops(routeStops: { stopOrder: number; stop?: Stop }[]): Stop[] 
     .flatMap(rs => (rs.stop ? [rs.stop] : []));
 }
 
-/** Route line: stored GeoJSON geometry, or a dashed fallback through the ordered stops. */
+/** Route line: stored GeoJSON geometry, or a fallback through the ordered stops. */
 function routeLine(route: Route, stops: Stop[]): MapPath | null {
   const coords = route.geometry?.coordinates;
   if (coords && coords.length > 1) {
@@ -29,7 +29,6 @@ function routeLine(route: Route, stops: Stop[]): MapPath | null {
 export default function HomePage() {
   const { routes, loading: routesLoading, fetchActive } = useRouteStore();
   const { stops, fetchActive: fetchStops } = useStopStore();
-  const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [routeStops, setRouteStops] = useState<Record<string, Stop[]>>({});
   const [loadError, setLoadError] = useState('');
   const { status: realtimeStatus, locations: vehicleLocations } = useVehicleRealtime();
@@ -55,29 +54,22 @@ export default function HomePage() {
       setLoadError(failed ? 'Some route stops could not be loaded from the server.' : '');
     };
     if (routes.length > 0) void load();
+    else setRouteStops({});
     return () => { cancelled = true; };
   }, [routes]);
 
-  const selectedRoute = routes.find(route => route.id === selectedRouteId) ?? null;
-  const selectedStops = selectedRoute ? routeStops[selectedRoute.id] || [] : [];
-
-  // Vehicles on the selected route (by active trip route, else by assignment). All vehicles when no route selected.
-  const visibleVehicles = selectedRoute
-    ? vehicleLocations.filter(v => !v.routeId || v.routeId === selectedRoute.id)
-    : vehicleLocations;
-
   const routeColorById = useMemo(() => new Map(routes.map(r => [r.id, r.color])), [routes]);
 
+  // Show every active route, every active stop, and all live vehicles together.
   const mapMarkers: MapMarker[] = [
-    ...(selectedRoute ? selectedStops : stops).map((s, i) => ({
+    ...stops.map(s => ({
       lat: s.latitude,
       lng: s.longitude,
       title: s.nameTh,
       subtitle: s.nameEn || undefined,
-      color: selectedRoute ? selectedRoute.color : '#64748b',
-      order: selectedRoute ? i + 1 : undefined,
+      color: '#64748b',
     })),
-    ...visibleVehicles.map(location => ({
+    ...vehicleLocations.map(location => ({
       id: location.vehicleId,
       lat: location.latitude,
       lng: location.longitude,
@@ -88,11 +80,9 @@ export default function HomePage() {
     })),
   ];
 
-  const routePaths: MapPath[] = selectedRoute
-    ? [routeLine(selectedRoute, selectedStops)].filter((p): p is MapPath => p !== null)
-    : routes.map(r => routeLine(r, routeStops[r.id] || [])).filter((p): p is MapPath => p !== null);
-
-  const toggleRoute = (routeId: string) => setSelectedRouteId(current => (current === routeId ? null : routeId));
+  const routePaths: MapPath[] = routes
+    .map(route => routeLine(route, routeStops[route.id] || []))
+    .filter((path): path is MapPath => path !== null);
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
@@ -107,18 +97,18 @@ export default function HomePage() {
               <p className="text-[10px] text-slate-400">Campus Shuttle</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <RealtimeStatus status={realtimeStatus} />
-          </div>
+          <RealtimeStatus status={realtimeStatus} />
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
         <div className="text-center mb-6">
           <h2 className="text-2xl sm:text-4xl font-bold text-slate-900 tracking-tight">
-            Campus <span className="text-blue-600">Shuttle Routes</span>
+            Campus <span className="text-blue-600">Shuttle Map</span>
           </h2>
-          <p className="text-slate-500 mt-2 text-sm sm:text-base">Rangsit University &mdash; Select a route to see its path, stops and live vehicles</p>
+          <p className="text-slate-500 mt-2 text-sm sm:text-base">
+            Rangsit University — View all active shuttle routes, stops, and live vehicles on one map
+          </p>
         </div>
 
         {loadError && (
@@ -127,101 +117,33 @@ export default function HomePage() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Map first on mobile so it is visible without scrolling */}
-          <section className="order-1 lg:order-2 lg:col-span-2">
-            <div className="bg-white rounded-2xl border border-slate-100 overflow-hidden lg:sticky lg:top-20">
-              <div className="px-5 py-3 border-b border-slate-100 flex items-center gap-2">
-                <MapPin className="w-4 h-4 text-slate-400" />
-                <h3 className="font-semibold text-slate-900 text-sm truncate">
-                  {selectedRoute ? selectedRoute.name : 'All Routes'}
-                </h3>
-                <span className="ml-auto text-xs text-slate-500 whitespace-nowrap">
-                  {visibleVehicles.length} live vehicle{visibleVehicles.length === 1 ? '' : 's'}
-                </span>
-                {selectedRoute && (
-                  <button onClick={() => setSelectedRouteId(null)} className="text-xs text-blue-600 hover:underline whitespace-nowrap">Show all</button>
-                )}
-              </div>
-              <LeafletMap markers={mapMarkers} routePaths={routePaths} className="h-[520px] sm:h-[740px] lg:h-[800px] w-full" />
+        <section aria-label="All shuttle routes map">
+          <div className="bg-white rounded-2xl border border-slate-100 overflow-hidden shadow-sm">
+            <div className="px-5 py-3 border-b border-slate-100 flex items-center gap-2">
+              <MapPin className="w-4 h-4 text-slate-400" />
+              <h3 className="font-semibold text-slate-900 text-sm">All Routes</h3>
+              <span className="ml-auto text-xs text-slate-500 whitespace-nowrap">
+                {routesLoading ? 'Loading routes…' : `${routes.length} route${routes.length === 1 ? '' : 's'}`}
+                {' · '}{vehicleLocations.length} live vehicle{vehicleLocations.length === 1 ? '' : 's'}
+              </span>
             </div>
-          </section>
-
-          <section className="order-2 lg:order-1 lg:col-span-1 space-y-2" aria-label="Routes">
-            <h3 className="text-sm font-semibold text-slate-700 mb-2">Routes</h3>
-            {routesLoading && routes.length === 0 && <p className="text-sm text-slate-400">Loading routes…</p>}
-            {!routesLoading && routes.length === 0 && <p className="text-sm text-slate-400">No active routes available.</p>}
-            {routes.map(route => {
-              const isSelected = selectedRouteId === route.id;
-              const list = routeStops[route.id] || [];
-              const liveCount = vehicleLocations.filter(v => v.routeId === route.id).length;
-              return (
-                <div key={route.id} className={`rounded-2xl border bg-white transition-all ${isSelected ? 'border-slate-200 shadow-md' : 'border-slate-100 hover:border-slate-200 hover:shadow-sm'}`}>
-                  <button
-                    type="button"
-                    onClick={() => toggleRoute(route.id)}
-                    aria-expanded={isSelected}
-                    className="w-full text-left p-4 flex items-center justify-between"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ background: route.color }} />
-                      <div>
-                        <p className="font-semibold text-slate-900 text-sm">{route.name}</p>
-                        <p className="text-xs text-slate-500 mt-0.5">
-                          {list.length} stops{liveCount > 0 ? ` · ${liveCount} live` : ''}
-                        </p>
-                      </div>
-                    </div>
-                    {isSelected ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
-                  </button>
-
-                  {isSelected && (
-                    <div className="px-4 pb-4 border-t border-slate-100">
-                      <dl className="grid grid-cols-3 gap-2 py-3 text-center">
-                        <div className="rounded-lg bg-slate-50 p-2">
-                          <dt className="text-[10px] uppercase text-slate-400">Stops</dt>
-                          <dd className="text-sm font-semibold text-slate-900">{list.length}</dd>
-                        </div>
-                        <div className="rounded-lg bg-slate-50 p-2">
-                          <dt className="text-[10px] uppercase text-slate-400">Live</dt>
-                          <dd className="text-sm font-semibold text-slate-900">{liveCount}</dd>
-                        </div>
-                        <div className="rounded-lg bg-slate-50 p-2">
-                          <dt className="text-[10px] uppercase text-slate-400">Path</dt>
-                          <dd className="text-sm font-semibold text-slate-900 flex items-center justify-center gap-1">
-                            <RouteIcon className="h-3 w-3" />
-                            {route.geometry?.coordinates?.length ? 'Mapped' : 'Stops'}
-                          </dd>
-                        </div>
-                      </dl>
-                      {list.length === 0 ? (
-                        <p className="text-xs text-slate-400">No stops on this route yet.</p>
-                      ) : (
-                        <ol className="relative pl-4">
-                          <div className="absolute left-[5px] top-1 bottom-1 w-0.5 rounded-full" style={{ background: route.color + '40' }} />
-                          {list.map((stop, i) => (
-                            <li key={stop.id} className="relative flex items-start gap-3 py-1.5">
-                              <div className="w-[11px] h-[11px] rounded-full border-2 border-white flex-shrink-0 relative z-10 mt-1" style={{ background: route.color }} />
-                              <div>
-                                <p className="text-xs font-medium text-slate-900"><span className="text-slate-400 mr-1">{i + 1}.</span>{stop.nameTh}</p>
-                                {stop.nameEn && <p className="text-[10px] text-slate-500">{stop.nameEn}</p>}
-                              </div>
-                            </li>
-                          ))}
-                        </ol>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </section>
-        </div>
+            <LeafletMap
+              markers={mapMarkers}
+              routePaths={routePaths}
+              className="h-[65vh] min-h-[520px] sm:h-[75vh] sm:min-h-[650px] w-full"
+            />
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-5 py-3 border-t border-slate-100 text-xs text-slate-500">
+              <span className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-slate-500" /> Stops</span>
+              <span className="flex items-center gap-2"><span className="w-5 h-1 rounded bg-blue-600" /> Route paths (each route has its own color)</span>
+              <span className="flex items-center gap-2"><span>🚌</span> Live vehicles</span>
+            </div>
+          </div>
+        </section>
       </main>
 
       <footer className="border-t border-slate-100 bg-white mt-8">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 text-center">
-          <p className="text-xs text-slate-400">ShuttleTrack &copy; 2026 &mdash; Rangsit University</p>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 text-center">
+          <p className="text-xs text-slate-400">ShuttleTrack &copy; 2026 — Rangsit University</p>
         </div>
       </footer>
     </div>
