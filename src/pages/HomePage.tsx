@@ -138,7 +138,7 @@ export default function HomePage() {
                 type="button"
                 onClick={() => setShowMapDetails(value => !value)}
                 aria-label={showMapDetails ? 'Hide stops and route paths' : 'Show stops and route paths'}
-                aria-pressed={showRouteLines}
+                aria-pressed={showMapDetails}
                 title={showMapDetails ? 'Hide stops and route paths' : 'Show stops and route paths'}
                 className="absolute right-4 top-4 z-[1000] rounded-full p-2 text-slate-800/70 opacity-40 transition hover:bg-white/70 hover:text-slate-900 hover:opacity-100 focus-visible:bg-white/90 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
               >
