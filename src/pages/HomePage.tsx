@@ -181,7 +181,7 @@ export default function HomePage() {
                   <span>Routes</span>
                   <ChevronDown className={`h-4 w-4 transition-transform ${routeMenuOpen ? 'rotate-180' : ''}`} />
                 </button>
-
+ 
                 <div
                   className={`absolute right-0 top-full mt-2 w-64 origin-top-right overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl transition-[opacity,transform,visibility] duration-200 ease-out ${
                     routeMenuOpen
@@ -231,13 +231,7 @@ export default function HomePage() {
                     {selectedRouteLabel}
                   </div>
                 </div>
-                    <div className="border-t border-slate-100 px-3 py-2 text-xs text-slate-500">
-                      {selectedRouteLabel}
-                    </div>
-                  </div>
-                )}
-
-                </div>              </div>
+              </div>
             </div>
           </div>
         </section>
