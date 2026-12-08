@@ -31,7 +31,7 @@ export default function HomePage() {
   const { stops, fetchActive: fetchStops } = useStopStore();
   const [routeStops, setRouteStops] = useState<Record<string, Stop[]>>({});
   const [loadError, setLoadError] = useState('');
-  const [showRouteLines, setShowRouteLines] = useState(true);
+  const [showMapDetails, setShowMapDetails] = useState(true);
   const { status: realtimeStatus, locations: vehicleLocations } = useVehicleRealtime();
 
   useEffect(() => {
@@ -63,7 +63,7 @@ export default function HomePage() {
 
   // Show every active route, every active stop, and all live vehicles together.
   const mapMarkers: MapMarker[] = [
-    ...stops.map(s => ({
+    ...(showMapDetails ? stops : []).map(s => ({
       lat: s.latitude,
       lng: s.longitude,
       title: s.nameTh,
@@ -131,24 +131,24 @@ export default function HomePage() {
             <div className="relative">
               <LeafletMap
                 markers={mapMarkers}
-                routePaths={showRouteLines ? routePaths : []}
+                routePaths={showMapDetails ? routePaths : []}
                 className="h-[65vh] min-h-[520px] sm:h-[75vh] sm:min-h-[650px] w-full"
               />
               <button
                 type="button"
-                onClick={() => setShowRouteLines(value => !value)}
-                aria-label={showRouteLines ? 'Hide route lines' : 'Show route lines'}
+                onClick={() => setShowMapDetails(value => !value)}
+                aria-label={showMapDetails ? 'Hide stops and route paths' : 'Show stops and route paths'}
                 aria-pressed={showRouteLines}
-                title={showRouteLines ? 'Hide route lines' : 'Show route lines'}
+                title={showMapDetails ? 'Hide stops and route paths' : 'Show stops and route paths'}
                 className="absolute right-4 top-4 z-[1000] rounded-full p-2 text-slate-800/70 opacity-40 transition hover:bg-white/70 hover:text-slate-900 hover:opacity-100 focus-visible:bg-white/90 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
               >
                 <RouteIcon className="h-5 w-5" />
-                <span className="sr-only">Toggle route lines</span>
+                <span className="sr-only">Toggle stops and route paths</span>
               </button>
             </div>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-5 py-3 border-t border-slate-100 text-xs text-slate-500">
               <span className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-slate-500" /> Stops</span>
-              <span className="flex items-center gap-2"><span className="w-5 h-1 rounded bg-blue-600" /> {showRouteLines ? 'Route paths (each route has its own color)' : 'Route paths hidden — use the map control to show them'}</span>
+              <span className="flex items-center gap-2"><span className="w-5 h-1 rounded bg-blue-600" /> {showMapDetails ? 'Stops and route paths are visible' : 'Stops and route paths are hidden — use the map control to show them'}</span>
               <span className="flex items-center gap-2"><span>🚌</span> Live vehicles</span>
             </div>
           </div>
