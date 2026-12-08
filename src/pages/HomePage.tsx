@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Bus, MapPin, AlertCircle, Route as RouteIcon } from 'lucide-react';
+import { Bus, MapPin, AlertCircle, Route as RouteIcon, ChevronDown, Check } from 'lucide-react';
 import { useRouteStore, useStopStore } from '../store';
 import { routeStopApi } from '../api';
 import LeafletMap, { type MapMarker, type MapPath } from '../components/LeafletMap';
@@ -28,10 +28,12 @@ function routeLine(route: Route, stops: Stop[]): MapPath | null {
 
 export default function HomePage() {
   const { routes, loading: routesLoading, fetchActive } = useRouteStore();
-  const { stops, fetchActive: fetchStops } = useStopStore();
+  const { fetchActive: fetchStops } = useStopStore();
   const [routeStops, setRouteStops] = useState<Record<string, Stop[]>>({});
   const [loadError, setLoadError] = useState('');
-  const [showMapDetails, setShowMapDetails] = useState(true);
+  const [routeMenuOpen, setRouteMenuOpen] = useState(false);
+  // null means all active routes are selected by default.
+  const [selectedRouteIds, setSelectedRouteIds] = useState<string[] | null>(null);
   const { status: realtimeStatus, locations: vehicleLocations } = useVehicleRealtime();
 
   useEffect(() => {
@@ -59,31 +61,63 @@ export default function HomePage() {
     return () => { cancelled = true; };
   }, [routes]);
 
+  const visibleRoutes = useMemo(
+    () => selectedRouteIds === null ? routes : routes.filter(route => selectedRouteIds.includes(route.id)),
+    [routes, selectedRouteIds],
+  );
+
   const routeColorById = useMemo(() => new Map(routes.map(r => [r.id, r.color])), [routes]);
 
-  // Show every active route, every active stop, and all live vehicles together.
+  // Only show stops that belong to the selected routes, without duplicate markers.
+  const selectedStops = useMemo(() => {
+    const unique = new Map<string, Stop>();
+    visibleRoutes.forEach(route => {
+      (routeStops[route.id] || []).forEach(stop => unique.set(stop.id, stop));
+    });
+    return [...unique.values()];
+  }, [visibleRoutes, routeStops]);
+
+  const selectedRouteIdSet = useMemo(() => new Set(visibleRoutes.map(route => route.id)), [visibleRoutes]);
+
   const mapMarkers: MapMarker[] = [
-    ...(showMapDetails ? stops : []).map(s => ({
+    ...selectedStops.map(s => ({
       lat: s.latitude,
       lng: s.longitude,
       title: s.nameTh,
       subtitle: s.nameEn || undefined,
       color: '#64748b',
     })),
-    ...vehicleLocations.map(location => ({
-      id: location.vehicleId,
-      lat: location.latitude,
-      lng: location.longitude,
-      title: location.vehicleName || `Vehicle ${location.vehicleId}`,
-      subtitle: location.recordedAt ? `Updated ${new Date(location.recordedAt).toLocaleTimeString()}` : undefined,
-      color: (location.routeId && routeColorById.get(location.routeId)) || '#0f766e',
-      kind: 'vehicle' as const,
-    })),
+    ...vehicleLocations
+      .filter(location => !location.routeId || selectedRouteIdSet.has(location.routeId))
+      .map(location => ({
+        id: location.vehicleId,
+        lat: location.latitude,
+        lng: location.longitude,
+        title: location.vehicleName || `Vehicle ${location.vehicleId}`,
+        subtitle: location.recordedAt ? `Updated ${new Date(location.recordedAt).toLocaleTimeString()}` : undefined,
+        color: (location.routeId && routeColorById.get(location.routeId)) || '#0f766e',
+        kind: 'vehicle' as const,
+      })),
   ];
 
-  const routePaths: MapPath[] = routes
+  const routePaths: MapPath[] = visibleRoutes
     .map(route => routeLine(route, routeStops[route.id] || []))
     .filter((path): path is MapPath => path !== null);
+
+  const allRoutesSelected = selectedRouteIds === null || selectedRouteIds.length === routes.length;
+  const selectedRouteLabel = allRoutesSelected
+    ? 'All routes'
+    : selectedRouteIds?.length
+      ? `${selectedRouteIds.length} route${selectedRouteIds.length === 1 ? '' : 's'} selected`
+      : 'No routes selected';
+
+  const toggleRoute = (routeId: string) => {
+    const current = selectedRouteIds === null ? routes.map(route => route.id) : selectedRouteIds;
+    const next = current.includes(routeId)
+      ? current.filter(id => id !== routeId)
+      : [...current, routeId];
+    setSelectedRouteIds(next.length === routes.length ? null : next);
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
@@ -108,7 +142,7 @@ export default function HomePage() {
             Campus <span className="text-blue-600">Shuttle Map</span>
           </h2>
           <p className="text-slate-500 mt-2 text-sm sm:text-base">
-            Rangsit University — View all active shuttle routes, stops, and live vehicles on one map
+            Rangsit University — Choose a shuttle route to view its path, stops, and live vehicles
           </p>
         </div>
 
@@ -118,38 +152,82 @@ export default function HomePage() {
           </div>
         )}
 
-        <section aria-label="All shuttle routes map">
+        <section aria-label="Shuttle route map">
           <div className="bg-white rounded-2xl border border-slate-100 overflow-hidden shadow-sm">
-            <div className="px-5 py-3 border-b border-slate-100 flex items-center gap-2">
+            <div className="px-5 py-3 border-b border-slate-100 flex items-center gap-3">
               <MapPin className="w-4 h-4 text-slate-400" />
-              <h3 className="font-semibold text-slate-900 text-sm">All Routes</h3>
+              <h3 className="font-semibold text-slate-900 text-sm">Shuttle Map</h3>
               <span className="ml-auto text-xs text-slate-500 whitespace-nowrap">
-                {routesLoading ? 'Loading routes…' : `${routes.length} route${routes.length === 1 ? '' : 's'}`}
-                {' · '}{vehicleLocations.length} live vehicle{vehicleLocations.length === 1 ? '' : 's'}
+                {routesLoading ? 'Loading routes…' : `${visibleRoutes.length} of ${routes.length} routes`}
+                {' · '}{vehicleLocations.length} live vehicles
               </span>
             </div>
             <div className="relative">
               <LeafletMap
                 markers={mapMarkers}
-                routePaths={showMapDetails ? routePaths : []}
+                routePaths={routePaths}
                 className="h-[65vh] min-h-[520px] sm:h-[75vh] sm:min-h-[650px] w-full"
               />
-              <button
-                type="button"
-                onClick={() => setShowMapDetails(value => !value)}
-                aria-label={showMapDetails ? 'Hide stops and route paths' : 'Show stops and route paths'}
-                aria-pressed={showMapDetails}
-                title={showMapDetails ? 'Hide stops and route paths' : 'Show stops and route paths'}
-                className="absolute right-4 top-4 z-[1000] rounded-full p-2 text-slate-800/70 opacity-40 transition hover:bg-white/70 hover:text-slate-900 hover:opacity-100 focus-visible:bg-white/90 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-              >
-                <RouteIcon className="h-5 w-5" />
-                <span className="sr-only">Toggle stops and route paths</span>
-              </button>
-            </div>
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-5 py-3 border-t border-slate-100 text-xs text-slate-500">
-              <span className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-slate-500" /> Stops</span>
-              <span className="flex items-center gap-2"><span className="w-5 h-1 rounded bg-blue-600" /> {showMapDetails ? 'Stops and route paths are visible' : 'Stops and route paths are hidden — use the map control to show them'}</span>
-              <span className="flex items-center gap-2"><span>🚌</span> Live vehicles</span>
+
+              <div className="absolute right-4 top-4 z-[1000]">
+                <button
+                  type="button"
+                  onClick={() => setRouteMenuOpen(open => !open)}
+                  aria-expanded={routeMenuOpen}
+                  aria-haspopup="true"
+                  aria-label="Choose shuttle routes"
+                  className="flex items-center gap-2 rounded-xl border border-white/80 bg-white/95 px-3 py-2 text-sm font-semibold text-slate-800 shadow-lg backdrop-blur transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                >
+                  <RouteIcon className="h-4 w-4" />
+                  <span>Routes</span>
+                  <ChevronDown className={`h-4 w-4 transition-transform ${routeMenuOpen ? 'rotate-180' : ''}`} />
+                </button>
+
+                {routeMenuOpen && (
+                  <div className="mt-2 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+                    <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2">
+                      <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Available routes</span>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedRouteIds(null)}
+                        className="text-xs font-medium text-blue-600 hover:text-blue-700"
+                      >
+                        Show all
+                      </button>
+                    </div>
+                    {routesLoading ? (
+                      <p className="px-3 py-4 text-sm text-slate-500">Loading routes…</p>
+                    ) : routes.length === 0 ? (
+                      <p className="px-3 py-4 text-sm text-slate-500">No active routes available.</p>
+                    ) : (
+                      <div className="max-h-64 overflow-y-auto py-1">
+                        {routes.map(route => {
+                          const checked = selectedRouteIdSet.has(route.id);
+                          return (
+                            <button
+                              key={route.id}
+                              type="button"
+                              onClick={() => toggleRoute(route.id)}
+                              aria-pressed={checked}
+                              className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none"
+                            >
+                              <span
+                                className="h-3 w-3 shrink-0 rounded-full border border-black/10"
+                                style={{ backgroundColor: route.color }}
+                              />
+                              <span className="min-w-0 flex-1 truncate text-slate-700">{route.name}</span>
+                              {checked && <Check className="h-4 w-4 shrink-0 text-blue-600" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                    <div className="border-t border-slate-100 px-3 py-2 text-xs text-slate-500">
+                      {selectedRouteLabel}
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </section>
