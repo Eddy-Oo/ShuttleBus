@@ -182,8 +182,14 @@ export default function HomePage() {
                   <ChevronDown className={`h-4 w-4 transition-transform ${routeMenuOpen ? 'rotate-180' : ''}`} />
                 </button>
 
-                {routeMenuOpen && (
-                  <div className="mt-2 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+                <div
+                  className={`absolute right-0 top-full mt-2 w-64 origin-top-right overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl transition-[opacity,transform,visibility] duration-200 ease-out ${
+                    routeMenuOpen
+                      ? 'visible translate-x-0 opacity-100'
+                      : 'invisible pointer-events-none translate-x-3 opacity-0'
+                  }`}
+                  aria-hidden={!routeMenuOpen}
+                >                  <div className="mt-2 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
                     <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2">
                       <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Available routes</span>
                       <button
@@ -226,7 +232,8 @@ export default function HomePage() {
                     </div>
                   </div>
                 )}
-              </div>
+
+                </div>              </div>
             </div>
           </div>
         </section>
