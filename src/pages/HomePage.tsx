@@ -104,7 +104,7 @@ export default function HomePage() {
     .map(route => routeLine(route, routeStops[route.id] || []))
     .filter((path): path is MapPath => path !== null);
 
-  const selectedRouteLabel = allRoutesSelected
+  const selectedRouteLabel = (selectedRouteIds === null || selectedRouteIds.length === routes.length)
     ? 'All routes'
     : selectedRouteIds?.length
       ? `${selectedRouteIds.length} route${selectedRouteIds.length === 1 ? '' : 's'} selected`
