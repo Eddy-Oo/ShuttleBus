@@ -189,44 +189,48 @@ export default function HomePage() {
                       : 'invisible pointer-events-none translate-x-3 opacity-0'
                   }`}
                   aria-hidden={!routeMenuOpen}
-                >                  <div className="mt-2 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                    <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2">
-                      <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Available routes</span>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedRouteIds(null)}
-                        className="text-xs font-medium text-blue-600 hover:text-blue-700"
-                      >
-                        Show all
-                      </button>
+                >
+                  <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Available routes</span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedRouteIds(null)}
+                      className="text-xs font-medium text-blue-600 hover:text-blue-700"
+                    >
+                      Show all
+                    </button>
+                  </div>
+                  {routesLoading ? (
+                    <p className="px-3 py-4 text-sm text-slate-500">Loading routes…</p>
+                  ) : routes.length === 0 ? (
+                    <p className="px-3 py-4 text-sm text-slate-500">No active routes available.</p>
+                  ) : (
+                    <div className="max-h-64 overflow-y-auto py-1">
+                      {routes.map(route => {
+                        const checked = selectedRouteIdSet.has(route.id);
+                        return (
+                          <button
+                            key={route.id}
+                            type="button"
+                            onClick={() => toggleRoute(route.id)}
+                            aria-pressed={checked}
+                            className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none"
+                          >
+                            <span
+                              className="h-3 w-3 shrink-0 rounded-full border border-black/10"
+                              style={{ backgroundColor: route.color }}
+                            />
+                            <span className="min-w-0 flex-1 truncate text-slate-700">{route.name}</span>
+                            {checked && <Check className="h-4 w-4 shrink-0 text-blue-600" />}
+                          </button>
+                        );
+                      })}
                     </div>
-                    {routesLoading ? (
-                      <p className="px-3 py-4 text-sm text-slate-500">Loading routes…</p>
-                    ) : routes.length === 0 ? (
-                      <p className="px-3 py-4 text-sm text-slate-500">No active routes available.</p>
-                    ) : (
-                      <div className="max-h-64 overflow-y-auto py-1">
-                        {routes.map(route => {
-                          const checked = selectedRouteIdSet.has(route.id);
-                          return (
-                            <button
-                              key={route.id}
-                              type="button"
-                              onClick={() => toggleRoute(route.id)}
-                              aria-pressed={checked}
-                              className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none"
-                            >
-                              <span
-                                className="h-3 w-3 shrink-0 rounded-full border border-black/10"
-                                style={{ backgroundColor: route.color }}
-                              />
-                              <span className="min-w-0 flex-1 truncate text-slate-700">{route.name}</span>
-                              {checked && <Check className="h-4 w-4 shrink-0 text-blue-600" />}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
+                  )}
+                  <div className="border-t border-slate-100 px-3 py-2 text-xs text-slate-500">
+                    {selectedRouteLabel}
+                  </div>
+                </div>
                     <div className="border-t border-slate-100 px-3 py-2 text-xs text-slate-500">
                       {selectedRouteLabel}
                     </div>
